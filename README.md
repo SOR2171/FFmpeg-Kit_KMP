@@ -14,11 +14,11 @@ This is a Kotlin Multiplatform library project targeting Android, Desktop (JVM).
 
 |         | X86 | X64 | Arm32 | Arm64 |
 |---------|:---:|:---:|:-----:|:-----:|
-| Android |     |  ✅  |   ✅   |   ✅   |
+| Android |     | ✅  |  ✅   |  ✅   |
 | iOS     |     |     |       |       |
-| Windows |     |  ✅  |       |       |
-| Linux   |     |  ✅  |       |       |
-| MacOS   |     |     |       |   ✅   |
+| Windows |     | ✅  |       |       |
+| Linux   |     | ✅  |       |       |
+| MacOS   |     |     |       |  ✅   |
 
 I can't test the macOS and iOS version. Therefore, there is no iOS release.
 PRs are welcome.
@@ -33,7 +33,7 @@ iOS support is planned, but not soon.
 
 ```kotlin
 commonMain.dependencies {
-    implementation("io.github.sor2171:ffmpeg-kit-kmp:0.11.4")
+    implementation("io.github.sor2171:ffmpeg-kit-kmp:0.11.5")
 }
 ```
 
