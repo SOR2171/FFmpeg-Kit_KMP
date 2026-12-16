@@ -87,7 +87,7 @@ val nativeViaDockerProp = providers.gradleProperty("nativeBuildViaDocker")
     .map { it.equals("true", ignoreCase = true) }
     .orElse(isWindowsHost)
 val nativeDockerImageProp = providers.gradleProperty("nativeDockerImage")
-    .orElse("ghcr.io/akashskypatel/ffmpeg-kit-builders-dev:latest")
+    .orElse("ghcr.io/sor2171/ffmpeg-kit-builders-dev:latest")
 
 val buildNativeLibs = tasks.register<Exec>("buildNativeLibs") {
     group = "native"
@@ -104,6 +104,7 @@ val buildNativeLibs = tasks.register<Exec>("buildNativeLibs") {
         val cmd = mutableListOf(
             "docker", "run", "--rm",
             "--user", "root",
+            "--entrypoint", "bash",
             "-v", "$repoAbsPath:/workspace",
             "-w", "/workspace"
         )
@@ -115,7 +116,7 @@ val buildNativeLibs = tasks.register<Exec>("buildNativeLibs") {
         cmd.addAll(
             listOf(
                 dockerImage,
-                "bash", "/workspace/scripts/build-native.sh",
+                "/workspace/scripts/build-native.sh",
                 "--targets=$dockerTargets"
             )
         )

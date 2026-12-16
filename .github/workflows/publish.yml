@@ -19,18 +19,12 @@ on:
 
 permissions:
   contents: read
-  packages: read
+  packages: write
 
 jobs:
   build-native-linux:
     name: Build Native (Linux, Windows, Android)
     runs-on: ubuntu-24.04
-    container:
-      image: ghcr.io/akashskypatel/ffmpeg-kit-builders-dev:latest
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ github.token }}
-      options: --user root
 
     steps:
       - name: Checkout repository & submodule
@@ -38,23 +32,54 @@ jobs:
         with:
           submodules: true
 
-      - name: Ensure GitHub CLI is installed
+      - name: Prepare manylinux builder Docker image
+        id: builder-image
         shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          if ! command -v gh >/dev/null 2>&1; then
-            dnf install -y 'dnf-command(config-manager)'
-            dnf config-manager --add-repo https://cli.github.com/packages/rpm/gh-cli.repo
-            dnf install -y gh
+          set -euo pipefail
+          OWNER_LOWER="$(printf '%s' "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          DOCKERFILE="third_party/ffmpeg-kit-builders/.devcontainer/Dockerfile"
+          HASH="$(sha256sum "${DOCKERFILE}" | cut -c1-12)"
+          IMAGE_BASE="ghcr.io/${OWNER_LOWER}/ffmpeg-kit-builders-dev"
+          IMAGE_TAG="${IMAGE_BASE}:${HASH}"
+          IMAGE_LATEST="${IMAGE_BASE}:latest"
+
+          echo "${GITHUB_TOKEN}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+
+          if docker pull "${IMAGE_TAG}"; then
+            echo "Pulled cached builder image: ${IMAGE_TAG}"
+          else
+            echo "Building builder image from ${DOCKERFILE}..."
+            docker build \
+              -t "${IMAGE_TAG}" \
+              -t "${IMAGE_LATEST}" \
+              -f "${DOCKERFILE}" \
+              third_party/ffmpeg-kit-builders
+            docker push "${IMAGE_TAG}" || echo "::warning::Failed to push ${IMAGE_TAG} to GHCR; continuing with local image"
+            docker push "${IMAGE_LATEST}" || true
           fi
-          gh --version
+
+          echo "image=${IMAGE_TAG}" >> "${GITHUB_OUTPUT}"
 
       - name: Compile FFmpegKit for Linux, Windows & Android
         shell: bash
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          BUILDER_IMAGE: ${{ steps.builder-image.outputs.image }}
         run: |
+          set -euo pipefail
           chmod +x scripts/build-native.sh
-          ./scripts/build-native.sh --targets=linux,windows,android
+          docker run --rm \
+            --user root \
+            --entrypoint bash \
+            -v "${GITHUB_WORKSPACE}:/workspace" \
+            -w /workspace \
+            -e GITHUB_TOKEN="${GITHUB_TOKEN}" \
+            -e CI=true \
+            "${BUILDER_IMAGE}" \
+            /workspace/scripts/build-native.sh --targets=linux,windows,android
 
       - name: Upload Linux native library
         uses: actions/upload-artifact@v4
