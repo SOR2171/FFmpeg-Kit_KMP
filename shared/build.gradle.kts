@@ -122,3 +122,11 @@ mavenPublishing {
         }
     }
 }
+
+tasks.matching { it.name == "jvmProcessResources" }.configureEach {
+    dependsOn(rootProject.tasks.named("verifyNativeLibs"))
+}
+
+tasks.matching { it.name.startsWith("publish") }.configureEach {
+    dependsOn(rootProject.tasks.named("verifyAllNativeLibs"))
+}

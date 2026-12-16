@@ -37,11 +37,38 @@ commonMain.dependencies {
 }
 ```
 
-If you want to replace the FFmpeg libraries, they are located in
-[`shared/src/jvmMain/resources`](./shared/src/jvmMain/resources) /
-[`ffmpeg-aar-wrapper/libs`](./ffmpeg-aar-wrapper/libs).
+## Build from Source
+
+The native C/C++ wrapper ([akashskypatel/ffmpeg-kit-builders](https://github.com/akashskypatel/ffmpeg-kit-builders))
+is included as a git submodule at [`third_party/ffmpeg-kit-builders`](./third_party/ffmpeg-kit-builders).
+Prebuilt native binaries are no longer committed to Git; they are compiled before the Gradle build and staged into:
+
+- [`shared/src/jvmMain/resources`](./shared/src/jvmMain/resources) (`linux-x86-64/libffmpegkit.so`, `win32-x86-64/ffmpegkit.dll`, `darwin-aarch64/libffmpegkit.dylib`)
+- [`ffmpeg-aar-wrapper/libs`](./ffmpeg-aar-wrapper/libs) (`bundle-video_hw-shared-gpl-release.aar`)
+
+1. Initialize the submodule:
 
 ```bash
+git submodule update --init
+```
+
+2. Build native FFmpegKit libraries (requires `GH_TOKEN` or `GITHUB_TOKEN` to download upstream `*-deps` archives):
+
+```bash
+# On Linux (builds linux, windows via MinGW-w64, and android AAR)
+./scripts/build-native.sh --targets=linux,windows,android
+
+# On macOS arm64 (builds macos dylib)
+./scripts/build-native.sh --targets=macos
+
+# Or trigger via Gradle (uses Docker automatically on Windows)
+./gradlew buildNativeLibs
+```
+
+3. Test and assemble with Gradle (pass `-PbuildNative=true` to compile native libraries automatically beforehand):
+
+```bash
+./gradlew :shared:jvmTest
 ./gradlew :shared:assemble
 ```
 
@@ -85,7 +112,7 @@ The Kotlin code in this repository is MIT licensed (see [`LICENSE`](./LICENSE)).
 
 This project uses FFmpeg Kit from
 [akashskypatel/ffmpeg-kit-builders](https://github.com/akashskypatel/ffmpeg-kit-builders)
-(release v0.11.0). The upstream project is generally licensed under
+(submodule `third_party/ffmpeg-kit-builders`, v0.11.3). The upstream project is generally licensed under
 [LGPL-3.0](https://github.com/akashskypatel/ffmpeg-kit-builders/blob/master/LICENSE),
 but the Maven artifact `io.github.sor2171:ffmpeg-kit-kmp:xx.xx.xx` bundles
 `bundle-video_hw-shared-gpl-release`, so that artifact is subject to GPL-3.0.
