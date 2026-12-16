@@ -20,6 +20,7 @@ node_modules/
 
 # Native FFmpegKit artifacts built from third_party/ffmpeg-kit-builders
 ffmpeg-aar-wrapper/libs/*.aar
-shared/src/jvmMain/resources/linux-x86-64/*.so
+shared/src/jvmMain/resources/linux-x86-64/*.so*
+shared/src/jvmMain/resources/linux-x86-64/native-deps.txt
 shared/src/jvmMain/resources/win32-x86-64/*.dll
 shared/src/jvmMain/resources/darwin-aarch64/*.dylib

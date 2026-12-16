@@ -85,7 +85,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: native-linux
-          path: shared/src/jvmMain/resources/linux-x86-64/libffmpegkit.so
+          path: shared/src/jvmMain/resources/linux-x86-64
           if-no-files-found: error
           compression-level: 0
           retention-days: 1

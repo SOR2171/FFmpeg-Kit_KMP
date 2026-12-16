@@ -293,9 +293,34 @@ cleanup_combo_deps_only() {
 build_linux() {
     [[ "$HOST_OS" == "Linux" ]] || { echo "ERROR: linux target requires a Linux host." >&2; exit 1; }
     prepare_and_build_kit "linux" "x86_64"
-    stage_desktop_artifact "linux" "x86_64" \
-        "${REPO_ROOT}/shared/src/jvmMain/resources/linux-x86-64/libffmpegkit.so" \
-        "lib/libffmpegkit.so"
+
+    local kit_dir="${BUILDER_DIR}/prebuilt/linux-x86_64/ffmpeg-kit-${BUNDLE}-linux-x86_64-shared${LICENSE_SUFFIX}"
+    local dest_dir="${REPO_ROOT}/shared/src/jvmMain/resources/linux-x86-64"
+
+    if [[ ! -f "${kit_dir}/lib/libffmpegkit.so" && ! -L "${kit_dir}/lib/libffmpegkit.so" ]]; then
+        echo "ERROR: Built library not found at ${kit_dir}/lib/libffmpegkit.so" >&2
+        ls -la "${kit_dir}/lib" 2>/dev/null || true
+        exit 1
+    fi
+
+    rm -rf "$dest_dir"
+    mkdir -p "$dest_dir"
+
+    local manifest="${dest_dir}/native-deps.txt"
+    : > "$manifest"
+
+    while IFS= read -r -d '' so_file; do
+        local base_name
+        base_name="$(basename "$so_file")"
+        cp -Lv "$so_file" "${dest_dir}/${base_name}"
+        chmod 644 "${dest_dir}/${base_name}"
+        printf '%s\n' "$base_name" >> "$manifest"
+    done < <(find "${kit_dir}/lib" -maxdepth 1 \( -type f -o -type l \) -name "*.so" -print0 | sort -z)
+
+    chmod 644 "$manifest"
+    echo "==> Staged Linux native libraries into ${dest_dir}:"
+    ls -lh "$dest_dir"
+    readelf -d "${dest_dir}/libffmpegkit.so" | grep -E 'NEEDED|RPATH|RUNPATH' || true
     cleanup_combo "linux-x86_64"
 }
 
