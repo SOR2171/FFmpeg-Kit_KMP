@@ -33,7 +33,7 @@ iOS support is planned, but not soon.
 
 ```kotlin
 commonMain.dependencies {
-    implementation("io.github.sor2171:ffmpeg-kit-kmp:0.11.5")
+    implementation("io.github.sor2171:ffmpeg-kit-kmp:0.11.6")
 }
 ```
 
