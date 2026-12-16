@@ -306,21 +306,49 @@ build_linux() {
     rm -rf "$dest_dir"
     mkdir -p "$dest_dir"
 
-    local manifest="${dest_dir}/native-deps.txt"
-    : > "$manifest"
-
     while IFS= read -r -d '' so_file; do
         local base_name
         base_name="$(basename "$so_file")"
         cp -Lv "$so_file" "${dest_dir}/${base_name}"
         chmod 644 "${dest_dir}/${base_name}"
-        printf '%s\n' "$base_name" >> "$manifest"
     done < <(find "${kit_dir}/lib" -maxdepth 1 \( -type f -o -type l \) -name "*.so" -print0 | sort -z)
+
+    # Recursively bundle all non-core runtime shared libraries (e.g. libxcb-shape.so.0,
+    # libsepol.so.1, libasound.so.2) from the manylinux builder so Linux JVM consumers
+    # (including headless servers and newer Ubuntu/Debian) work with zero extra apt packages.
+    local core_re='^(libc|libm|libmvec|libpthread|libdl|librt|libresolv|libutil|libnsl|libanl|libcrypt|libstdc\+\+|libgcc_s|ld-linux-x86-64|linux-vdso)\.so(\..+)?$'
+    local added=1
+    while (( added == 1 )); do
+        added=0
+        while IFS= read -r -d '' elf; do
+            while IFS= read -r line; do
+                local soname resolved
+                if [[ "$line" =~ ^[[:space:]]*([^[:space:]]+)[[:space:]]*=\>[[:space:]]*(/[^[:space:]]+) ]]; then
+                    soname="${BASH_REMATCH[1]}"
+                    resolved="${BASH_REMATCH[2]}"
+                    [[ "$soname" =~ $core_re ]] && continue
+                    if [[ ! -f "${dest_dir}/${soname}" && -f "$resolved" ]]; then
+                        cp -Lv "$resolved" "${dest_dir}/${soname}"
+                        chmod 644 "${dest_dir}/${soname}"
+                        patchelf --set-rpath '$ORIGIN:$ORIGIN/pulseaudio' "${dest_dir}/${soname}" 2>/dev/null || true
+                        added=1
+                    fi
+                fi
+            done < <(LD_LIBRARY_PATH="${dest_dir}" ldd "$elf" 2>/dev/null || true)
+        done < <(find "$dest_dir" -maxdepth 1 -type f \( -name "*.so" -o -name "*.so.*" \) -print0)
+    done
+
+    local manifest="${dest_dir}/native-deps.txt"
+    : > "$manifest"
+    while IFS= read -r -d '' so_file; do
+        printf '%s\n' "$(basename "$so_file")" >> "$manifest"
+    done < <(find "$dest_dir" -maxdepth 1 -type f \( -name "*.so" -o -name "*.so.*" \) -print0 | sort -z)
 
     chmod 644 "$manifest"
     echo "==> Staged Linux native libraries into ${dest_dir}:"
     ls -lh "$dest_dir"
-    readelf -d "${dest_dir}/libffmpegkit.so" | grep -E 'NEEDED|RPATH|RUNPATH' || true
+    echo "==> Verifying RPATH resolution (ldd without LD_LIBRARY_PATH):"
+    ldd "${dest_dir}/libffmpegkit.so" || true
     cleanup_combo "linux-x86_64"
 }
 
