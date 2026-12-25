@@ -11,6 +11,7 @@ val githubRepoGit = "github.com/sor2171/FFmpeg-Kit_KMP.git"
 val groupId = "io.github.sor2171"
 val packageName = "ffmpeg-kit-kmp"
 val packageVersion = findProperty("VERSION")?.toString() ?: "dev"
+val ffmpegLicense = (rootProject.extra["ffmpegLicense"] as? String) ?: "gpl"
 
 group = groupId
 version = packageVersion
@@ -56,7 +57,6 @@ kotlin {
             implementation(project(":ffmpeg-aar-wrapper"))
 
             implementation("net.java.dev.jna:jna:5.19.1@aar")
-            implementation(libs.androidx.espresso.core)
         }
         commonMain.dependencies {
         }
@@ -66,6 +66,9 @@ kotlin {
         jvmMain.dependencies {
             implementation(libs.jna)
             implementation(libs.slf4j.simple)
+        }
+        getByName("androidDeviceTest").dependencies {
+            implementation(libs.androidx.espresso.core)
         }
     }
 }
@@ -82,8 +85,8 @@ mavenPublishing {
 
         description.set(
             "FFmpegKitKmp is a FFmpeg runner for Android and all JVM. " +
-                    "The Kotlin code is MIT licensed; bundled FFmpeg / FFmpeg Kit " +
-                    "components are licensed under LGPL-3.0 or GPL-3.0."
+                "The Kotlin code is MIT licensed; bundled FFmpeg / FFmpeg Kit " +
+                "components are licensed under LGPL-3.0 or GPL-3.0."
         )
 
         inceptionYear.set("2026")
@@ -97,13 +100,20 @@ mavenPublishing {
                 distribution.set("repo")
                 comments.set("Applies to the Kotlin code in this project.")
             }
-            license {
-                name.set("GPL-3.0")
-                url.set("https://www.gnu.org/licenses/gpl-3.0.html")
-                distribution.set("repo")
-                comments.set(
-                    "Applies to FFmpeg components."
-                )
+            if (ffmpegLicense == "lgpl") {
+                license {
+                    name.set("LGPL-3.0")
+                    url.set("https://www.gnu.org/licenses/lgpl-3.0.html")
+                    distribution.set("repo")
+                    comments.set("Applies to FFmpeg components.")
+                }
+            } else {
+                license {
+                    name.set("GPL-3.0")
+                    url.set("https://www.gnu.org/licenses/gpl-3.0.html")
+                    distribution.set("repo")
+                    comments.set("Applies to FFmpeg components.")
+                }
             }
         }
 

@@ -1,4 +1,8 @@
+import java.io.File
+
+val ffmpegAarFile = rootProject.extra["ffmpegAarFile"] as File
+
 configurations.maybeCreate("default")
-artifacts.add("default", file("libs/bundle-video_hw-shared-gpl-release.aar")) {
+artifacts.add("default", ffmpegAarFile) {
     builtBy(rootProject.tasks.named("verifyAndroidNativeLib"))
 }

@@ -55,15 +55,70 @@ git submodule update --init
 2. Build native FFmpegKit libraries (requires `GH_TOKEN` or `GITHUB_TOKEN` to download upstream `*-deps` archives):
 
 ```bash
-# On Linux (builds linux, windows via MinGW-w64, and android AAR)
-./scripts/build-native.sh --targets=linux,windows,android
+# Inspect resolved Gradle FFmpeg settings, configure flags, and configHash
+./gradlew printFfmpegBuildConfig
 
-# On macOS arm64 (builds macos dylib)
-./scripts/build-native.sh --targets=macos
+# Dry-run scripts/build-native.sh with the resolved Gradle flags (no compilation)
+./gradlew dryRunNativeBuild
 
-# Or trigger via Gradle (uses Docker automatically on Windows)
+# Build using the default upstream preset (video_hw + gpl)
 ./gradlew buildNativeLibs
+
+# Build the audio-only LGPL wrapper (strips video/network/hwaccels/devices)
+./gradlew buildAudioOnlyNativeLibs -PffmpegProfile=audio-only
+
+# Build a single target platform
+./gradlew buildAndroidNativeLib -PffmpegProfile=audio-only
+./gradlew buildWindowsNativeLib -PffmpegProfile=audio-only
+./gradlew buildLinuxNativeLib   -PffmpegProfile=audio-only
+./gradlew buildMacosNativeLib   -PffmpegProfile=audio-only # macOS host only
+
+# Clean staged native artifacts and manifest
+./gradlew cleanNativeLibs
+
+# Or directly via shell script
+./scripts/build-native.sh --targets=linux,windows,android
+./scripts/build-native.sh --targets=macos
 ```
+
+### Execution Mode (Release Download vs Docker Source Compile)
+
+- **Default (no custom compile parameters)**: `buildNativeLibs` / `build*NativeLib` directly downloads prebuilt binaries from GitHub Release (`akashskypatel/ffmpeg-kit-builders`) over HTTPS — **no Docker or native toolchain required**.
+- **With any custom compile parameters** (e.g. `ffmpegProfile=audio-only`, `ffmpegDecoders=...`, `ffmpegEnableLibs=...`, `ffmpegCflags=...`, `ffmpegAndroidAbis=...`, `gradle/ffmpeg-kit.properties`, or `-PffmpegBuildFromSource=true`): Gradle automatically launches **Docker** (`nativeBuildViaDocker=true` by default on Windows/Linux; override with `-PnativeBuildViaDocker=false`) to compile custom FFmpeg & FFmpegKit from source.
+
+### Detailed Gradle FFmpeg Configuration
+
+Configuration precedence (highest to lowest):
+
+1. Gradle CLI properties (`-PffmpegBundle=...` or `-Pffmpeg.bundle=...`)
+2. Explicit properties file (`-PffmpegConfigFile=/path/to/ffmpeg-kit.properties`)
+3. Auto-discovered host config when loaded via `includeBuild`: `<hostRoot>/gradle/ffmpeg-kit.properties`
+4. Built-in profile preset (`-PffmpegProfile=audio-only` | `audio-minimal` | `default`)
+5. Upstream default preset (`video_hw` + `gpl`, downloaded from GitHub Release)
+
+Supported properties (camelCase with `-Pffmpeg*`, or dotted `ffmpeg.*` in properties files):
+
+| Property | Description |
+| --- | --- |
+| `profile` | Built-in preset: `default`, `audio-only` (`base` + `lgpl` + audio libs/codecs), `audio-minimal` (`base` + `lgpl` + `--small`, native codecs only) |
+| `bundle` | FFmpegKit bundle (`base`, `audio`, `audio_ai`, `video`, `video_hw`, `video_ai_cpu`, `video_ai_gpu`, `video_hw_ai_cpu`, `video_hw_ai_gpu`, `full`) |
+| `license`, `nonfree` | `lgpl` or `gpl`; `nonfree=true` enables nonfree libraries (e.g. `libfdk-aac`) |
+| `small`, `debugBuild` | Enable `--small` size optimization or `--debug-build` symbols/unstripped build (`true`/`false`) |
+| `buildFromSource` | `auto` (default: GitHub Release download when no custom params; Docker compile when any custom param is set), `true`, or `false` |
+| `releaseRepo`, `releaseVersion` | GitHub Release source for default prebuilt downloads (default: `akashskypatel/ffmpeg-kit-builders` @ submodule changelog version) |
+| `disableEverything`, `disableAutodetect`, `disableNetwork`, `disableHwaccels`, `disableDevices`, `disablePrograms` | Strip toggles mapped to FFmpeg `--disable-*` flags |
+| `enableLibs`, `disableLibs` | Comma-separated external libraries passed to `ffmpeg-kit-builders` (autodetected system libs in `disableLibs` are also forwarded as `--disable-<lib>` to FFmpeg `./configure`) |
+| `protocols`, `decoders`, `encoders`, `demuxers`, `muxers`, `parsers`, `bsfs`, `filters` | Comma-separated whitelists (`--enable-<type>=...`) |
+| `disableProtocols`, `disableDecoders`, `disableEncoders`, `disableDemuxers`, `disableMuxers`, `disableParsers`, `disableBsfs`, `disableFilters` | Comma-separated blacklists (`--disable-<type>=...`) |
+| `extraConfigureFlags` | Shell-quoted extra flags appended to FFmpeg `./configure` (supports quoted values like `--extra-cflags="-O3 -ffast-math"`) |
+| `cflags`, `cxxflags`, `ldflags` | Custom compiler/linker flags (`--cflags`, `--cxxflags`, `--extra-ldflags`) |
+| `version`, `repo`, `sourceDir` | Custom FFmpeg git ref/tag, git repo URL, or local source directory |
+| `androidAbis`, `linuxArch`, `windowsArch`, `macosArch` | Target ABI/arch selection (e.g. `androidAbis=arm64-v8a` or `aarch64,armv7a,x86_64`) |
+| `<platform>.enableLibs`, `<platform>.disableLibs`, `<platform>.extraConfigureFlags` | Per-platform overrides for `android`, `windows`, `linux`, or `macos` |
+| `nativeTargets` | Comma-separated targets (`linux,windows,android`, `macos`, `host`) |
+| `nativeBuildViaDocker` | Run `build-native.sh` inside Docker when compiling from source (defaults to `true` on Windows/Linux) |
+| `nativeDockerImage` | Override builder Docker image |
+| `depsRepo`, `keepPrebuilt`, `skipToolchainSetup`, `dryRun` | Pass-through flags for `scripts/build-native.sh` |
 
 3. Test and assemble with Gradle (pass `-PbuildNative=true` to compile native libraries automatically beforehand):
 
