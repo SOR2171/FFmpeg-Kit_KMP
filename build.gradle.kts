@@ -611,7 +611,6 @@ fun buildFfmpegConfig(
 
     val canonicalConfigText = buildString {
         appendLine("sourceMode=$sourceMode")
-        appendLine("repoCommit=$ffmpegSubmoduleCommit")
         appendLine("buildersCommit=$ffmpegBuildersCommit")
         appendLine("bundle=$bundle")
         appendLine("license=$license")
